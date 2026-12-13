@@ -77,13 +77,26 @@ try {
     }
     Push-Location $xr
     try { Invoke-Git apply --whitespace=nowarn $patch } finally { Pop-Location }
-    # The result must be the copy this project was built and tested with (line endings aside).
+    # Git symlinks (libmspack's cabextract\mspack\*) come out of tar as Windows links; the tested
+    # copy has them as the small text files a Windows checkout writes. Use those.
+    foreach ($l in @(Get-ChildItem $xr -Recurse -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })) {
+        $rel = $l.FullName.Substring($xr.Length + 1)
+        Remove-Item -LiteralPath $l.FullName -Force -Recurse
+        $src = Join-Path $xrLocal $rel
+        if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src $l.FullName }
+    }
+    # The result must be the copy this project was built and tested with (line endings aside;
+    # the repository's own dotfiles and CMakeSettings.json were not copied there).
+    $extras = @(".editorconfig", ".gitignore", ".gitmodules", ".gitattributes", "CMakeSettings.json")
     $mismatch = @()
     $mine = @{}
     foreach ($f in Get-ChildItem $xrLocal -Recurse -File -Force) { $mine[$f.FullName.Substring($xrLocal.Length + 1)] = $f.FullName }
     foreach ($f in Get-ChildItem $xr -Recurse -File -Force) {
         $rel = $f.FullName.Substring($xr.Length + 1)
-        if (-not $mine.ContainsKey($rel)) { $mismatch += "only in the release: $rel"; continue }
+        if (-not $mine.ContainsKey($rel)) {
+            if ($extras -notcontains $f.Name) { $mismatch += "only in the release: $rel" }
+            continue
+        }
         if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash $mine[$rel]).Hash) {
             $a = [IO.File]::ReadAllText($f.FullName).Replace("`r`n", "`n")
             $b = [IO.File]::ReadAllText($mine[$rel]).Replace("`r`n", "`n")
