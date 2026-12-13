@@ -1,6 +1,6 @@
 ﻿# Burnout CRASH! installer (started by Install.bat in the project folder).
 #
-# A window that checks the build tools, finds your Burnout CRASH! package and DLC, then gets
+# A window that checks the build tools, finds your Burnout CRASH! package, then gets
 # the recompiler and FFmpeg, unpacks and translates the game (DEFAULT.XEX and CRASH.DLL.XEX),
 # compiles it and installs it with shortcuts. Each step is skipped when its result is already
 # there, so the installer can be run again after an update or a failure.
@@ -70,7 +70,7 @@ function Find-Packages([string[]]$bases) {
     }
     $found = @()
     foreach ($d in ($dirs | Select-Object -Unique)) {
-        foreach ($kind in "000D0000", "00000002") {
+        foreach ($kind in @("000D0000")) {
             $k = Join-Path $d $kind
             if (-not (Test-Path -LiteralPath $k)) { continue }
             foreach ($f in (Get-ChildItem -LiteralPath $k -File -ErrorAction SilentlyContinue)) {
@@ -543,7 +543,7 @@ function Get-Requirements {
             </Border>
           </Grid>
 
-          <!-- Page 2: game, DLC, folder, options -->
+          <!-- Page 2: game, folder, options -->
           <Grid x:Name="PageGame" Visibility="Collapsed">
             <StackPanel>
               <TextBlock Style="{StaticResource H1}" Text="Your game"/>
@@ -560,19 +560,6 @@ function Get-Requirements {
                     <TextBlock x:Name="PkgIcon" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center"/>
                     <TextBlock x:Name="PkgStatus" Margin="8,0,0,0" Foreground="{StaticResource Sub}" VerticalAlignment="Center"/>
                   </StackPanel>
-                </StackPanel>
-              </Border>
-
-              <!-- No DLC was released for Burnout CRASH!; the card stays for completeness, hidden. -->
-              <Border Style="{StaticResource CardBorder}" Margin="0,12,0,0" Visibility="Collapsed">
-                <StackPanel>
-                  <DockPanel>
-                    <Button x:Name="AddDlcBtn" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="14,5" FontSize="13" Content="Add DLC..."/>
-                    <TextBlock Style="{StaticResource CardTitle}" Text="Downloadable content (optional)" VerticalAlignment="Center"/>
-                  </DockPanel>
-                  <StackPanel x:Name="DlcList" Margin="0,8,0,0"/>
-                  <TextBlock x:Name="DlcNone" Foreground="{StaticResource Sub}" Margin="0,6,0,0" TextWrapping="Wrap"
-                             Text="No DLC found next to the game. DLC packages live in 58410B5D\00000002."/>
                 </StackPanel>
               </Border>
 
@@ -892,22 +879,9 @@ $script:toolTimer.Add_Tick({
     $script:toolSync = $null
 })
 
-# ---- Page 2: package, DLC, folder ----------------------------------------------------------
+# ---- Page 2: package, folder ----------------------------------------------------------
 
 $script:pkg = $null
-$script:dlc = @()        # list of @{ Pkg; Check }
-
-function Add-DlcRow($p, [bool]$checked) {
-    foreach ($d in $script:dlc) { if ($d.Pkg.Path -eq $p.Path) { return } }
-    $cb = New-Object Windows.Controls.CheckBox
-    $name = $(if ($p.Name) { $p.Name } else { Split-Path $p.Path -Leaf })
-    $cb.Content = "$name   ($(Format-Size $p.Size))"
-    $cb.IsChecked = $checked
-    $cb.ToolTip = $p.Path
-    [void]$ui.DlcList.Children.Add($cb)
-    $script:dlc += [pscustomobject]@{ Pkg = $p; Check = $cb }
-    $ui.DlcNone.Visibility = "Collapsed"
-}
 
 function Set-Package([string]$path) {
     $p = Read-Package $path
@@ -919,15 +893,12 @@ function Set-Package([string]$path) {
         $ui.PkgStatus.Text = "Not an Xbox 360 package (LIVE, PIRS or CON)."
     } elseif ($p.Title -ne "58410B5D" -or $p.Type -ne "000D0000") {
         $ui.PkgIcon.Text = $glyph.bad; $ui.PkgIcon.Foreground = Brush $colors.bad
-        $what = $(if ($p.Title -eq "58410B5D") { "a Burnout CRASH! DLC package - add it under DLC instead" } else { "'$($p.Name)' (title $($p.Title)), not Burnout CRASH!" })
+        $what = $(if ($p.Title -eq "58410B5D") { "a Burnout CRASH! package, but not the game itself (look in 58410B5D\000D0000)" } else { "'$($p.Name)' (title $($p.Title)), not Burnout CRASH!" })
         $ui.PkgStatus.Text = "This is $what."
     } else {
         $script:pkg = $p
         $ui.PkgIcon.Text = $glyph.ok; $ui.PkgIcon.Foreground = Brush $colors.ok
         $ui.PkgStatus.Text = "$($p.Name)  -  Xbox Live Arcade package, $(Format-Size $p.Size)"
-        # DLC next to this package (its 58410B5D folder's parent, and that folder's subfolders).
-        $base = Split-Path (Split-Path (Split-Path $path))
-        foreach ($d in (Find-Packages @($base, (Split-Path $base)) | Where-Object Type -eq "00000002")) { Add-DlcRow $d $true }
     }
     Update-NextForGame
 }
@@ -952,7 +923,6 @@ function Update-GamePage {
             $found = Find-Packages @((Split-Path $root), (Split-Path (Split-Path $root)))
             $g = $found | Where-Object Type -eq "000D0000" | Select-Object -First 1
             if ($g) { $start = $g.Path }
-            foreach ($d in ($found | Where-Object Type -eq "00000002")) { Add-DlcRow $d $true }
         }
         $ui.PkgBox.Text = $start
         Set-Package $start
@@ -968,19 +938,6 @@ $ui.BrowsePkgBtn.Add_Click({
     $dlg.Filter = "Xbox 360 packages|*.*"
     if ($ui.PkgBox.Text -and (Test-Path -LiteralPath (Split-Path $ui.PkgBox.Text) -ErrorAction SilentlyContinue)) { $dlg.InitialDirectory = Split-Path $ui.PkgBox.Text }
     if ($dlg.ShowDialog($win)) { $ui.PkgBox.Text = $dlg.FileName; Set-Package $dlg.FileName }
-})
-$ui.AddDlcBtn.Add_Click({
-    $dlg = New-Object Microsoft.Win32.OpenFileDialog
-    $dlg.Title = "Choose a Burnout CRASH! DLC package (58410B5D\00000002\...)"
-    $dlg.Filter = "Xbox 360 packages|*.*"
-    $dlg.Multiselect = $true
-    if ($dlg.ShowDialog($win)) {
-        foreach ($f in $dlg.FileNames) {
-            $p = Read-Package $f
-            if ($p -and $p.Title -eq "58410B5D" -and $p.Type -eq "00000002") { Add-DlcRow $p $true }
-            else { [void][Windows.MessageBox]::Show($win, "$f is not a Burnout CRASH! DLC package.", "Burnout CRASH! Installer") }
-        }
-    }
 })
 $ui.BrowseDestBtn.Add_Click({
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -998,7 +955,7 @@ $steps = @(
     [pscustomobject]@{ Title = "Build tools"; Detail = "Build the recompiler and its jump table scanner"; Weight = 5; Expect = 60 },
     [pscustomobject]@{ Title = "Translate"; Detail = "Turn the game's PowerPC code (game and DLL) into C++"; Weight = 14; Expect = 240 },
     [pscustomobject]@{ Title = "Compile"; Detail = "Compile the translated game (the long one)"; Weight = 62; Expect = 1500 },
-    [pscustomobject]@{ Title = "Install"; Detail = "Copy the game, DLC and shortcuts"; Weight = 6; Expect = 40 }
+    [pscustomobject]@{ Title = "Install"; Detail = "Copy the game and make shortcuts"; Weight = 6; Expect = 40 }
 )
 
 $stepRows = @()
@@ -1292,7 +1249,7 @@ $worker = {
         if ((@($out) -join "`n") -match 'FAILED:') { throw "Compiling failed. The log has the errors." }
         End-Step 5 ((@($out) -join "`n") -match 'no work to do')
 
-        # 7. Install: exe and DLLs, game files, DLC, settings, shortcuts.
+        # 7. Install: exe and DLLs, game files, settings, shortcuts.
         Begin-Step 6 "Installing"
         $dest = $cfg.Dest
         New-Item -ItemType Directory -Force $dest | Out-Null
@@ -1308,15 +1265,6 @@ $worker = {
             Write-Log "Copied the game files to $gameDest"
         }
         $sync.Sub = 0.8
-        foreach ($d in $cfg.Dlc) {
-            $safe = ($d.Name -replace '[\\/:*?"<>|]', '').Trim()
-            if (-not $safe) { $safe = Split-Path $d.Path -Leaf }
-            $to = Join-Path $dest "dlc\$safe\58410B5D\00000002"
-            New-Item -ItemType Directory -Force $to | Out-Null
-            $target = Join-Path $to (Split-Path $d.Path -Leaf)
-            if (-not (Test-Path $target)) { Copy-Item -LiteralPath $d.Path -Destination $target }
-            Write-Log "DLC: $($d.Name) -> $to"
-        }
         $settings = Join-Path $dest "userdata\settings.ini"
         if ($cfg.Fullscreen) {
             New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
@@ -1372,10 +1320,9 @@ function Start-Install {
         Pid = 0; Finished = $false; Error = $null; Cancel = $false; StepStart = @{}
     })
     for ($i = 0; $i -lt $steps.Count; $i++) { $script:sync.State[$i] = "pending"; $stepRows[$i].State = "x"; Set-StepVisual $stepRows[$i] "pending"; $stepRows[$i].Right.Text = "" }
-    $dlcSel = @($script:dlc | Where-Object { $_.Check.IsChecked } | ForEach-Object { $_.Pkg })
     $cfg = @{
         Root = $root; Package = $script:pkg.Path; Dest = [IO.Path]::GetFullPath($ui.DestBox.Text.Trim())
-        Dlc = $dlcSel; Desktop = [bool]$ui.DesktopChk.IsChecked; StartMenu = [bool]$ui.StartChk.IsChecked
+        Desktop = [bool]$ui.DesktopChk.IsChecked; StartMenu = [bool]$ui.StartChk.IsChecked
         Fullscreen = [bool]$ui.FullChk.IsChecked; ShortcutDir = $ShortcutDir
         VcVars = $script:tools.VcVars; ClangDir = $script:tools.ClangDir; Git = $script:tools.Git
         Bash = $script:tools.Bash; Python = $script:tools.Python
