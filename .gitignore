@@ -1,0 +1,29 @@
+# Allowlist: only the project's own source is tracked. The game, generated code (ppc/),
+# build output, work files, userdata, generated configs and the XenonRecomp/thirdparty
+# copies stay local.
+/*
+!/.gitignore
+!/.gitattributes
+!/CMakeLists.txt
+!/regen.sh
+!/README.md
+!/PLAN.md
+!/LICENSE
+!/Install.bat
+!/config/
+/config/*
+!/config/exe.toml.in
+!/config/dll.toml.in
+!/config/hints_exe.txt
+!/config/hints_dll.txt
+!/config/leaf_exe.txt
+!/config/leaf_dll.txt
+!/runtime/
+!/tools/
+__pycache__/
+*.pyc
+*.obj
+*.exe
+*.pdb
+*.log
+build/

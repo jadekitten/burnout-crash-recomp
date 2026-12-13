@@ -1,0 +1,30 @@
+# XenonRecomp config for Burnout CRASH! (title 58410B5D), DEFAULT.XEX
+[main]
+file_path = "../game/DEFAULT.XEX"
+out_directory_path = "../ppc/exe"
+switch_table_file_path = "exe_switch_tables.toml"
+
+skip_lr = false
+skip_msr = false
+ctr_as_local = false
+xer_as_local = false
+reserved_as_local = false
+cr_as_local = false
+non_argument_as_local = false
+non_volatile_as_local = false
+
+# Register save/restore helpers (byte-pattern scan in Trials' tools/xexinfo).
+restgprlr_14_address = 0x82814690
+savegprlr_14_address = 0x82814640
+restfpr_14_address = 0x8281522C
+savefpr_14_address = 0x828151E0
+restvmx_14_address = 0x82816048
+savevmx_14_address = 0x82815DB0
+restvmx_64_address = 0x828160DC
+savevmx_64_address = 0x82815E44
+
+# @FUNCTIONS@ (filled in by regen.sh from switchscan output)
+
+invalid_instructions = [
+    { data = 0x00000000, size = 4 }, # Padding
+]
