@@ -22,6 +22,12 @@ tools).
 > build translates it on your machine. Do not share the generated code (`ppc/`),
 > the `BurnoutCrash.exe` you build or the game files. The project's own source is
 > under the [MIT license](LICENSE).
+>
+> The MIT license covers the files in this repository only. It does not cover
+> Burnout CRASH!, its code or data, or anything generated from them (such as the
+> `ppc/` folder and the `BurnoutCrash.exe` built from your copy of the game), which
+> remain the property of their owners. XenonRecomp and FFmpeg are under their
+> own licenses.
 
 ## Status
 
