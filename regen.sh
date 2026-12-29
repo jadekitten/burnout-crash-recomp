@@ -12,8 +12,10 @@ for t in "$TOOLS/SwitchScan.exe" "$RECOMP"; do
 done
 
 mkdir -p work
-[ -f work/image.bin ] || python -I tools/xex_image.py game/DEFAULT.XEX work/image.bin
-[ -f work/dll_image.bin ] || python -I tools/xex_image.py game/DLL/CRASH.DLL.XEX work/dll_image.bin
+# No -I for xex_image.py: it would hide the cryptography package when that was installed with
+# "pip install --user", which is how the installer adds it.
+[ -f work/image.bin ] || python tools/xex_image.py game/DEFAULT.XEX work/image.bin
+[ -f work/dll_image.bin ] || python tools/xex_image.py game/DLL/CRASH.DLL.XEX work/dll_image.bin
 
 regen() {  # name xex
     local name=$1 xex=$2

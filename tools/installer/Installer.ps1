@@ -96,6 +96,14 @@ function Get-FreeSpace([string]$path) {
     } catch { return -1 }
 }
 
+# Runs a program and hides its error output. With $ErrorActionPreference = "Stop", Windows
+# PowerShell 5.1 turns any redirected stderr line of a program into a fatal error, so checks that
+# may fail (such as a missing Python package) must run with "Continue". See $LASTEXITCODE after.
+function Invoke-Quiet([string]$exe, [string[]]$arguments) {
+    $ErrorActionPreference = "Continue"
+    & $exe @arguments 2>$null
+}
+
 $script:tools = @{}
 $script:fixes = @()     # tools the installer can install itself: Name, Exe, Args, Elevate
 $pretend = @("$PretendMissing".ToLower().Split(",", [StringSplitOptions]::RemoveEmptyEntries) | ForEach-Object { $_.Trim() })
@@ -147,7 +155,7 @@ function Get-Requirements {
     $vsInstaller = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer"
     $vswhere = Join-Path $vsInstaller "vswhere.exe"
     if ((Test-Path $vswhere) -and ($pretend -notcontains "vs")) {
-        $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null | Select-Object -First 1
+        $vs = Invoke-Quiet $vswhere @("-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath") | Select-Object -First 1
     }
     if ($vs -and (Test-Path (Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"))) {
         $t.VcVars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
@@ -229,7 +237,7 @@ function Get-Requirements {
         foreach ($cand in $cands) {
             if ($cand -like "*\WindowsApps\*") { continue }
             try {
-                $v = & $cand -c "import sys; print('%d.%d.%d' % sys.version_info[:3])" 2>$null
+                $v = Invoke-Quiet $cand @("-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])")
                 if ($LASTEXITCODE -eq 0 -and "$v" -match '^3\.') { $py = $cand; $pyVer = "$v".Trim(); break }
             } catch { }
         }
@@ -238,7 +246,7 @@ function Get-Requirements {
         $t.Python = $py
         $list += [pscustomobject]@{ Name = "Python 3"; State = "ok"; Detail = "$pyVer  $py"; Url = "" }
         # The game's executables are encrypted; tools\xex_image.py decrypts them with this package.
-        & $py -c "import cryptography" 2>$null
+        Invoke-Quiet $py @("-c", "import cryptography") | Out-Null
         $crypto = ($LASTEXITCODE -eq 0)
         $list += [pscustomobject]@{ Name = "Python package 'cryptography'"
             State = $(if ($crypto) { "ok" } else { "warn" })
@@ -1222,8 +1230,12 @@ $worker = {
             End-Step 4 $true
         } else {
             # tools\xex_image.py decrypts the executables with Python's cryptography package.
-            & $cfg.Python -c "import cryptography" 2>$null
-            if ($LASTEXITCODE -ne 0) {
+            # "Stop" would turn Python's error message into a fatal error here (see Invoke-Quiet).
+            $ErrorActionPreference = "Continue"
+            & $cfg.Python -c "import cryptography" 2>$null | Out-Null
+            $hasCrypto = ($LASTEXITCODE -eq 0)
+            $ErrorActionPreference = "Stop"
+            if (-not $hasCrypto) {
                 $sync.Activity = "Installing Python's cryptography package"
                 Invoke-Cmd "`"$($cfg.Python)`" -m pip install --user --disable-pip-version-check cryptography" $root | Out-Null
             }
@@ -1350,7 +1362,7 @@ function Start-Install {
 
 function Stop-Child {
     $procId = $script:sync.Pid
-    if ($procId) { & taskkill.exe /T /F /PID $procId 2>&1 | Out-Null }
+    if ($procId) { Invoke-Quiet "taskkill.exe" @("/T", "/F", "/PID", "$procId") | Out-Null }
 }
 
 function Format-Duration([TimeSpan]$t) {
