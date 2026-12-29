@@ -1,0 +1,15 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Burnout CRASH!",
+  "system": "Xbox 360",
+  "type": "recomp",
+  "original": { "serial": "58410B5D" },
+  "project": "Burnout CRASH! for Windows",
+  "status": "released",
+  "targets": ["Windows"],
+  "toolchain": "XenonRecomp",
+  "approach": "Static recompilation of both game modules to C++, with a custom Direct3D 12, WASAPI and XInput runtime",
+  "maintainers": [{ "name": "jadekitten", "link": "https://github.com/jadekitten" }],
+  "help": ["Play-testing the remaining intersections and game modes"],
+  "notes": "Runs at the game's own 30 fps. Menus, Road Trip, events, sound, music, achievements and saves work. The installer builds the game on your PC from your own Xbox Live Arcade package; no game files are included. EA's Autolog servers are gone, so the online parts are removed, and Kinect features are absent. Not every intersection and game mode has been played through. Needs a CPU with AVX2 and a Direct3D 12 GPU."
+}
